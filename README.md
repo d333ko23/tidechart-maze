@@ -1,5 +1,11 @@
 # Tidechart — Sail the Canal Maze to the Lighthouse
 
+[![make.fun · best-maze-game-20261212-1200](https://make.fun/badge/best-maze-game-20261212-1200.svg)](https://make.fun/bounty/best-maze-game-20261212-1200?utm_source=github&utm_medium=readme&utm_campaign=best-maze-game-20261212-1200)
+[![rank](https://make.fun/badge/best-maze-game-20261212-1200/d333ko23/tidechart-maze/rank.svg)](https://make.fun/bounty/best-maze-game-20261212-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-maze-game-20261212-1200)
+[![reward](https://make.fun/badge/best-maze-game-20261212-1200/d333ko23/tidechart-maze/reward.svg)](https://make.fun/bounty/best-maze-game-20261212-1200?utm_source=github&utm_medium=readme&utm_campaign=best-maze-game-20261212-1200)
+
+Entry for the [make.fun "Make the best maze game" bounty](https://make.fun/bounty/best-maze-game-20261212-1200).
+
 An original browser maze game: sail a little boat through the terracotta
 rooftops and teal canals of a dawn harbour town and reach the lighthouse.
 
@@ -21,4 +27,4 @@ rooftops and teal canals of a dawn harbour town and reach the lighthouse.
   run `node serve.ts` and visit http://localhost:8080. No network requests,
   no libraries, all art and sound drawn/generated in code.
 
-Entry for the make.fun "Make the best maze game" bounty. MIT licensed.
+MIT licensed.
