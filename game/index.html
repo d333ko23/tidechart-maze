@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tidechart — Sail the Canal Maze to the Lighthouse</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{--ink:#07304a;--teal:#0b7f8c;--gold:#ffb703;--cream:#fff6e0;--coral:#ff6b5e}
+  body{font-family:Georgia,'Times New Roman',serif;background:linear-gradient(160deg,#062a44 0%,#0a4a63 55%,#0b7f8c 100%);color:var(--cream);min-height:100vh;overflow-x:hidden}
+  header{display:flex;align-items:center;gap:14px;padding:8px 18px 4px}
+  h1{font-size:30px;letter-spacing:3px;color:#ffe9a8;text-shadow:0 2px 0 #07304a}
+  h1 .sub{display:block;font-size:11.5px;letter-spacing:2.2px;color:#bfeef2;font-weight:normal;margin-top:1px}
+  .hud{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+  .stat{background:rgba(255,246,224,.13);border:1.5px solid rgba(255,233,168,.55);border-radius:10px;padding:4px 12px;text-align:center;min-width:78px}
+  .stat b{display:block;font-size:19px;color:#fff;line-height:1.05;font-variant-numeric:tabular-nums}
+  .stat span{font-size:9.5px;letter-spacing:1.6px;color:#bfeef2;text-transform:uppercase}
+  main{display:flex;gap:14px;padding:6px 18px 12px;align-items:flex-start;justify-content:center}
+  #boardWrap{position:relative;background:#f4e3b8;border:5px solid #8a5a2b;border-radius:14px;box-shadow:0 14px 34px rgba(0,0,0,.45),inset 0 0 0 3px #ffe9a8;padding:6px}
+  canvas#board{display:block;border-radius:8px;cursor:pointer;touch-action:none}
+  #overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(6,42,68,.62);border-radius:12px;z-index:5}
+  #overlay .card{background:var(--cream);color:var(--ink);border:4px solid var(--gold);border-radius:16px;padding:20px 34px;text-align:center;box-shadow:0 16px 40px rgba(0,0,0,.5);max-width:88%}
+  #overlay h2{font-size:30px;letter-spacing:1px}
+  #overlay p{margin:7px 0;font-size:15.5px}
+  #overlay .stars{font-size:34px;color:var(--gold);letter-spacing:6px;text-shadow:0 1px 0 #8a5a2b}
+  button{font-family:inherit;font-weight:bold;background:var(--gold);color:var(--ink);border:2.5px solid #8a5a2b;border-radius:10px;padding:8px 18px;font-size:15px;cursor:pointer;box-shadow:0 3px 0 #8a5a2b}
+  button:hover{filter:brightness(1.07)} button:active{transform:translateY(2px);box-shadow:0 1px 0 #8a5a2b}
+  aside{width:296px;display:flex;flex-direction:column;gap:9px}
+  .panel{background:rgba(255,246,224,.12);border:1.5px solid rgba(255,233,168,.5);border-radius:12px;padding:9px 12px}
+  .panel h3{font-size:12px;letter-spacing:2.4px;color:#ffe9a8;text-transform:uppercase;margin-bottom:5px}
+  #minimap{display:block;margin:0 auto;background:#0a3d57;border-radius:8px}
+  .legend{font-size:13px;line-height:1.55}
+  .dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:1.5px solid #07304a}
+  #tideBar{height:12px;background:#0a3d57;border-radius:7px;overflow:hidden;border:1.5px solid rgba(255,233,168,.6)}
+  #tideFill{height:100%;width:100%;background:linear-gradient(90deg,#2ec4b6,#ffe9a8);transition:width .2s linear}
+  #tideText{font-size:13.5px;margin-top:4px}
+  .levels{display:flex;gap:5px;align-items:center;font-size:13px}
+  .lvl{width:24px;height:24px;border-radius:50%;border:2px solid #ffe9a8;display:flex;align-items:center;justify-content:center;font-size:12px;background:transparent;color:#bfeef2}
+  .lvl.done{background:var(--gold);color:var(--ink);font-weight:bold}
+  .lvl.now{background:var(--coral);color:#fff;font-weight:bold;transform:scale(1.15)}
+  .keys{font-size:12.5px;line-height:1.7;color:#dff6f8}
+  kbd{background:#07304a;border:1.5px solid #bfeef2;border-bottom-width:3px;border-radius:5px;padding:0 6px;font-family:inherit;font-size:11.5px;color:#fff}
+  .row{display:flex;gap:7px}.row button{flex:1;padding:7px 4px;font-size:13.5px}
+  #dpad{display:grid;grid-template-columns:repeat(3,52px);gap:5px;justify-content:center}
+  #dpad button{padding:9px 0;font-size:17px}
+  #msg{min-height:20px;font-size:14.5px;color:#ffe9a8;text-align:center;font-style:italic}
+  @media(max-width:900px){main{flex-direction:column;align-items:center}aside{width:min(94vw,430px)}h1{font-size:23px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>TIDECHART<span class="sub">SAIL THE CANAL MAZE · REACH THE LIGHTHOUSE</span></h1>
+  <div class="hud">
+    <div class="stat"><b id="hLevel">1</b><span>Harbour</span></div>
+    <div class="stat"><b id="hTime">0:00.0</b><span>Time</span></div>
+    <div class="stat"><b id="hSteps">0</b><span>Strokes</span></div>
+    <div class="stat"><b id="hCharts">0 / 3</b><span>Star charts</span></div>
+    <div class="stat"><b id="hScore">0</b><span>Score</span></div>
+    <div class="stat"><b id="hBest">—</b><span>Best time</span></div>
+  </div>
+</header>
+<main>
+  <div id="boardWrap">
+    <canvas id="board" width="700" height="364"></canvas>
+    <div id="overlay"><div class="card">
+      <h2 id="ovTitle">Lighthouse reached!</h2>
+      <div class="stars" id="ovStars">★★★</div>
+      <p id="ovText"></p>
+      <button id="ovBtn">Sail to the next harbour →</button>
+    </div></div>
+  </div>
+  <aside>
+    <div class="panel"><h3>Chart — fills as you sail</h3><canvas id="minimap" width="252" height="132"></canvas>
+      <div class="legend">
+        <span class="dot" style="background:#ff6b5e"></span>Your boat&nbsp;
+        <span class="dot" style="background:#ffb703"></span>Lighthouse&nbsp;
+        <span class="dot" style="background:#7ee8fa"></span>Star chart
+      </div></div>
+    <div class="panel"><h3>Tide gates</h3><div id="tideBar"><div id="tideFill"></div></div><div id="tideText">Gates open — sail through the gold sluices.</div></div>
+    <div class="panel"><h3>Voyage</h3><div class="levels" id="levelDots"></div>
+      <div id="msg">Follow the canals. Grab star charts for +250.</div>
+      <div class="row"><button id="btnHint">Hint (H) −100</button><button id="btnRestart">Restart (R)</button><button id="btnPause">Pause (P)</button><button id="btnMute">Sound (M)</button></div></div>
+    <div class="panel keys"><h3>Steer</h3>
+      <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · click a canal to sail there · swipe on the water. Pale arrows are currents — they carry you one extra cell. Gold sluice gates close when the tide turns; there is always another way round.</div>
+    <div id="dpad">
+      <span></span><button data-dir="0,-1" aria-label="Up">▲</button><span></span>
+      <button data-dir="-1,0" aria-label="Left">◀</button><button data-dir="0,1" aria-label="Down">▼</button><button data-dir="1,0" aria-label="Right">▶</button>
+    </div>
+  </aside>
+</main>
+<script>
+'use strict';
+/* Tidechart — an original canal-maze game. Procedural harbours, tide gates,
+   currents, star charts, a chart that fills as you sail, timed counted runs. */
+const $=id=>document.getElementById(id);
+const board=$('board'),ctx=board.getContext('2d'),mini=$('minimap'),mctx=mini.getContext('2d');
+const params=new URLSearchParams(location.search);
+const SHOT=params.get('shot')||'';
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const DIRS=[[1,0],[-1,0],[0,1],[0,-1]];
+const HARBOURS=['Dawnwater','Gullmarket','Saltspire','Emberdock','Moonhaven','Stormreach','Starfall Port','The Ninth Canal'];
+
+let G=null;
+function newGame(level,seed){
+  const cols=21+level*2, rows=11+2*Math.ceil(level/2); // odd grid (exit reachable), grows each harbour
+  const rnd=mulberry32(seed*7919+level*104729);
+  const wall=Array.from({length:rows},()=>Array(cols).fill(true));
+  const stack=[[1,1]]; wall[1][1]=false;
+  while(stack.length){const[x,y]=stack[stack.length-1];
+    const opts=DIRS.map(([dx,dy])=>[x+dx*2,y+dy*2,dx,dy]).filter(([nx,ny])=>nx>0&&ny>0&&nx<cols-1&&ny<rows-1&&wall[ny][nx]);
+    if(!opts.length){stack.pop();continue}
+    const[nx,ny,dx,dy]=opts[Math.floor(rnd()*opts.length)];
+    wall[y+dy][x+dx]=false;wall[ny][nx]=false;stack.push([nx,ny]);}
+  // Braid: knock extra holes so loops exist. Those loop passages become tide gates.
+  const gates=[];
+  for(let i=0;i<cols*rows/14;i++){
+    const x=1+Math.floor(rnd()*(cols-2)),y=1+Math.floor(rnd()*(rows-2));
+    if(!wall[y][x])continue;
+    const horiz=!wall[y][x-1]&&!wall[y][x+1],vert=!wall[y-1][x]&&!wall[y+1][x];
+    if(horiz!==vert){wall[y][x]=false;gates.push({x,y,horiz});}
+  }
+  const gateSet=new Set(gates.map(g=>g.x+','+g.y));
+  const exit={x:cols-2,y:rows-2};
+  // Dead ends host star charts; a few open cells become currents.
+  const dead=[],open=[];
+  for(let y=1;y<rows-1;y++)for(let x=1;x<cols-1;x++){if(wall[y][x])continue;
+    const n=DIRS.filter(([dx,dy])=>!wall[y+dy][x+dx]).length;
+    if(n===1&&!(x===1&&y===1)&&!(x===exit.x&&y===exit.y))dead.push({x,y});
+    else if(n>=2&&!(x===1&&y===1))open.push({x,y});}
+  dead.sort(()=>rnd()-.5);open.sort(()=>rnd()-.5);
+  const charts=dead.slice(0,3).map(c=>({...c,taken:false}));
+  const currents=open.slice(0,4+level).map(c=>{const d=DIRS.filter(([dx,dy])=>!wall[c.y+dy][c.x+dx]);
+    const[dx,dy]=d[Math.floor(rnd()*d.length)];return{x:c.x,y:c.y,dx,dy};});
+  return{level,seed,cols,rows,wall,gates,gateSet,exit,charts,currents,
+    px:1,py:1,rx:1,ry:1,face:1,steps:0,score:0,chartsGot:0,
+    explored:new Set(),tide:0,gatesOpen:true,time:0,running:true,paused:false,
+    won:false,queue:[],hintPath:[],hintUntil:0,msgUntil:0,splash:[]};
+}
+function passable(g,x,y,ignoreGates){
+  if(x<0||y<0||x>=g.cols||y>=g.rows||g.wall[y][x])return false;
+  if(!ignoreGates&&!g.gatesOpen&&g.gateSet.has(x+','+y))return false;
+  return true;
+}
+function findPath(g,sx,sy,tx,ty){
+  const key=(x,y)=>x+','+y,prev=new Map([[key(sx,sy),null]]),q=[[sx,sy]];
+  while(q.length){const[x,y]=q.shift();if(x===tx&&y===ty)break;
+    for(const[dx,dy]of DIRS){const nx=x+dx,ny=y+dy;
+      if(passable(g,nx,ny)&&!prev.has(key(nx,ny))){prev.set(key(nx,ny),[x,y]);q.push([nx,ny]);}}}
+  if(!prev.has(key(tx,ty)))return null;
+  const path=[];let cur=[tx,ty];
+  while(cur){path.unshift(cur);cur=prev.get(key(cur[0],cur[1]));}
+  return path.slice(1);
+}
+function explore(g){for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+  const x=g.px+dx,y=g.py+dy;if(x>=0&&y>=0&&x<g.cols&&y<g.rows)g.explored.add(x+','+y);}}
+function say(text,secs){$('msg').textContent=text;G.msgUntil=performance.now()+(secs||3)*1000;}
+/* ---- sound: tiny WebAudio chimes, no files ---- */
+let AC=null,muted=false;
+function beep(freq,dur,type,vol,when){if(muted)return;try{
+  AC=AC||new(window.AudioContext||window.webkitAudioContext)();
+  const o=AC.createOscillator(),gn=AC.createGain(),t=AC.currentTime+(when||0);
+  o.type=type||'sine';o.frequency.value=freq;
+  gn.gain.setValueAtTime(vol||.08,t);gn.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(gn).connect(AC.destination);o.start(t);o.stop(t+dur);}catch(e){}}
+const sfx={step:()=>beep(320+Math.random()*60,.07,'triangle',.03),
+  bump:()=>beep(110,.12,'square',.04),
+  chart:()=>{[880,1174,1568].forEach((f,i)=>beep(f,.22,'sine',.07,i*.09));},
+  current:()=>beep(520,.25,'sine',.05),
+  gate:()=>beep(196,.3,'triangle',.06),
+  win:()=>{[523,659,784,1046,1318].forEach((f,i)=>beep(f,.4,'triangle',.09,i*.13));}};
+/* ---- movement ---- */
+function tryMove(dx,dy){
+  if(!G.running||G.paused||G.won)return false;
+  const nx=G.px+dx,ny=G.py+dy;
+  if(!passable(G,nx,ny)){sfx.bump();
+    if(G.gateSet.has(nx+','+ny)&&!G.gatesOpen)say('The tide gate is shut — find another canal, or wait for the tide.');
+    return false;}
+  G.px=nx;G.py=ny;if(dx)G.face=dx;G.steps++;sfx.step();
+  G.splash.push({x:nx,y:ny,t:performance.now()});
+  explore(G);checkCell();
+  const cur=G.currents.find(c=>c.x===nx&&c.y===ny);
+  if(cur&&passable(G,nx+cur.dx,ny+cur.dy)&&!G.won){
+    G.px+=cur.dx;G.py+=cur.dy;if(cur.dx)G.face=cur.dx;G.steps++;
+    say('The current carries you along!');sfx.current();explore(G);checkCell();}
+  updateHud();return true;
+}
+function checkCell(){
+  for(const c of G.charts)if(!c.taken&&c.x===G.px&&c.y===G.py){
+    c.taken=true;G.chartsGot++;G.score+=250;sfx.chart();
+    say('Star chart recovered! +250 — '+G.chartsGot+' of 3.');}
+  if(G.px===G.exit.x&&G.py===G.exit.y)winLevel();
+}
+function winLevel(){
+  G.won=true;G.running=false;sfx.win();
+  const par=18+G.level*14,secs=G.time;
+  const timeBonus=Math.max(0,Math.round((par*2.2-secs)*10));
+  const total=G.score+500+timeBonus;G.score=total;
+  const stars=G.chartsGot===3&&secs<par*1.6?3:(G.chartsGot>=1||secs<par*2.2)?2:1;
+  const bestKey='tidechart-best-'+G.level,prev=+localStorage.getItem(bestKey)||0;
+  const isBest=!prev||secs<prev;if(isBest)localStorage.setItem(bestKey,secs);
+  $('ovTitle').textContent=HARBOURS[(G.level-1)%HARBOURS.length]+' cleared!';
+  $('ovStars').textContent='★★★'.slice(0,stars)+'☆☆☆'.slice(0,3-stars);
+  $('ovText').innerHTML='Time <b>'+fmtTime(secs)+'</b> · '+G.steps+' strokes · '+G.chartsGot+'/3 star charts<br>'+
+    'Harbour bonus 500 + speed bonus '+timeBonus+' = <b>score '+total+'</b>'+(isBest?'<br>New best time for this harbour!':'');
+  $('ovBtn').textContent='Sail to harbour '+(G.level+1)+' — '+HARBOURS[G.level%HARBOURS.length]+' →';
+  $('overlay').style.display='flex';updateHud();
+}
+function fmtTime(s){const m=Math.floor(s/60),r=s-m*60;return m+':'+(r<10?'0':'')+r.toFixed(1);}
+function updateHud(){
+  $('hLevel').textContent=G.level;$('hTime').textContent=fmtTime(G.time);
+  $('hSteps').textContent=G.steps;$('hCharts').textContent=G.chartsGot+' / 3';
+  $('hScore').textContent=G.score;
+  const best=+localStorage.getItem('tidechart-best-'+G.level)||0;
+  $('hBest').textContent=best?fmtTime(best):'—';
+  $('levelDots').innerHTML=Array.from({length:8},(_,i)=>
+    '<span class="lvl '+(i+1<G.level?'done':i+1===G.level?'now':'')+'">'+(i+1)+'</span>').join('')+
+    '<span style="margin-left:6px">'+HARBOURS[(G.level-1)%HARBOURS.length]+'</span>';
+}
+/* ---- drawing ---- */
+function cellSize(){return Math.min(board.width/G.cols,board.height/G.rows);}
+function draw(now){
+  const cs=cellSize(),ox=(board.width-cs*G.cols)/2,oy=(board.height-cs*G.rows)/2;
+  const X=x=>ox+x*cs,Y=y=>oy+y*cs;
+  const sky=ctx.createLinearGradient(0,0,0,board.height);
+  sky.addColorStop(0,'#ffe3a3');sky.addColorStop(1,'#ffd166');
+  ctx.fillStyle=sky;ctx.fillRect(0,0,board.width,board.height);
+  // sun + rooftops silhouette behind the canals
+  ctx.fillStyle='#fff3c4';ctx.beginPath();ctx.arc(board.width-52,34,20,0,7);ctx.fill();
+  for(let y=0;y<G.rows;y++)for(let x=0;x<G.cols;x++){
+    const seen=G.explored.has(x+','+y);
+    if(G.wall[y][x]){ // terracotta rooftops, checker of two warm tones
+      ctx.fillStyle=((x+y)%2)?'#c96f4a':'#d9825f';if(!seen)ctx.fillStyle=((x+y)%2)?'#b98a6d':'#c29477';
+      ctx.fillRect(X(x),Y(y),cs,cs);
+      ctx.fillStyle='rgba(122,52,28,.55)';
+      ctx.beginPath();ctx.moveTo(X(x),Y(y)+cs);ctx.lineTo(X(x)+cs/2,Y(y)+cs*.32);ctx.lineTo(X(x)+cs,Y(y)+cs);ctx.fill();
+      ctx.fillStyle='rgba(255,240,200,.8)';
+      if((x*7+y*13)%5===0)ctx.fillRect(X(x)+cs*.38,Y(y)+cs*.55,cs*.24,cs*.3);
+    }else{ // canal water
+      const grad=ctx.createLinearGradient(X(x),Y(y),X(x),Y(y)+cs);
+      grad.addColorStop(0,seen?'#2ec4b6':'#7fb5ad');grad.addColorStop(1,seen?'#0b7f8c':'#5d8f96');
+      ctx.fillStyle=grad;ctx.fillRect(X(x),Y(y),cs,cs);
+      ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=1.4;ctx.beginPath();
+      const wob=Math.sin(now/700+x*1.7+y)*cs*.06;
+      ctx.moveTo(X(x)+cs*.18,Y(y)+cs*.62+wob);ctx.quadraticCurveTo(X(x)+cs*.5,Y(y)+cs*.48+wob,X(x)+cs*.82,Y(y)+cs*.62+wob);ctx.stroke();
+    }}
+  // currents: pale arrows
+  ctx.fillStyle='rgba(255,255,255,.75)';
+  for(const c of G.currents){const cx=X(c.x)+cs/2,cy=Y(c.y)+cs/2;
+    ctx.save();ctx.translate(cx,cy);ctx.rotate(Math.atan2(c.dy,c.dx));
+    ctx.beginPath();ctx.moveTo(cs*.3,0);ctx.lineTo(-cs*.18,-cs*.2);ctx.lineTo(-cs*.05,0);ctx.lineTo(-cs*.18,cs*.2);ctx.fill();ctx.restore();}
+  // tide gates: gold sluices, red-striped when shut, blinking before they turn
+  const warn=G.tide>5.1;
+  for(const gt of G.gates){const gx=X(gt.x),gy=Y(gt.y);
+    ctx.fillStyle=G.gatesOpen?'rgba(255,183,3,.28)':'rgba(255,107,94,.4)';
+    ctx.fillRect(gx,gy,cs,cs);
+    ctx.strokeStyle=warn&&Math.floor(now/220)%2?'#ff6b5e':'#8a5a2b';ctx.lineWidth=3;
+    for(let i=1;i<=3;i++){ctx.beginPath();
+      if(gt.horiz){ctx.moveTo(gx+cs*i/4,gy+2);ctx.lineTo(gx+cs*i/4,gy+cs-2);}
+      else{ctx.moveTo(gx+2,gy+cs*i/4);ctx.lineTo(gx+cs-2,gy+cs*i/4);}ctx.stroke();}
+    if(!G.gatesOpen){ctx.strokeStyle='#c1272d';ctx.lineWidth=4;ctx.beginPath();
+      ctx.moveTo(gx+3,gy+3);ctx.lineTo(gx+cs-3,gy+cs-3);ctx.moveTo(gx+cs-3,gy+3);ctx.lineTo(gx+3,gy+cs-3);ctx.stroke();}}
+  // hint path
+  if(now<G.hintUntil&&G.hintPath.length){ctx.fillStyle='rgba(255,246,224,.9)';
+    for(const[x,y]of G.hintPath){ctx.beginPath();ctx.arc(X(x)+cs/2,Y(y)+cs/2,cs*.13,0,7);ctx.fill();}}
+  // star charts
+  for(const c of G.charts){if(c.taken)continue;const cx=X(c.x)+cs/2,cy=Y(c.y)+cs/2+Math.sin(now/380+c.x)*2;
+    ctx.fillStyle='#fff6e0';ctx.strokeStyle='#8a5a2b';ctx.lineWidth=1.6;
+    ctx.beginPath();ctx.arc(cx,cy,cs*.34,0,7);ctx.fill();ctx.stroke();
+    ctx.fillStyle='#ffb703';ctx.font='bold '+cs*.5+'px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText('★',cx,cy+1);}
+  // lighthouse exit with sweeping beam
+  {const ex=X(G.exit.x)+cs/2,ey=Y(G.exit.y)+cs/2;
+   const beam=ctx.createRadialGradient(ex,ey,2,ex,ey,cs*2.6);
+   beam.addColorStop(0,'rgba(255,233,168,.95)');beam.addColorStop(1,'rgba(255,233,168,0)');
+   ctx.fillStyle=beam;ctx.beginPath();ctx.arc(ex,ey,cs*2.6,0,7);ctx.fill();
+   ctx.fillStyle='#fff';ctx.fillRect(ex-cs*.2,ey-cs*.42,cs*.4,cs*.84);
+   ctx.fillStyle='#ff6b5e';ctx.fillRect(ex-cs*.2,ey-cs*.42,cs*.4,cs*.2);ctx.fillRect(ex-cs*.2,ey-cs*.02,cs*.4,cs*.2);
+   ctx.fillStyle='#07304a';ctx.beginPath();ctx.moveTo(ex-cs*.28,ey-cs*.42);ctx.lineTo(ex,ey-cs*.72);ctx.lineTo(ex+cs*.28,ey-cs*.42);ctx.fill();
+   ctx.fillStyle='#ffe9a8';ctx.beginPath();ctx.arc(ex,ey-cs*.32,cs*.11,0,7);ctx.fill();
+   ctx.fillStyle='#07304a';ctx.font='bold 10px Georgia';ctx.textAlign='center';ctx.fillText('EXIT',ex,ey+cs*.68);}
+  // start dock
+  ctx.fillStyle='#8a5a2b';ctx.fillRect(X(1)+2,Y(1)+cs*.72,cs-4,4);
+  // splashes
+  G.splash=G.splash.filter(s=>now-s.t<450);
+  for(const s of G.splash){const p=(now-s.t)/450;
+    ctx.strokeStyle='rgba(255,255,255,'+(1-p)+')';ctx.lineWidth=2;
+    ctx.beginPath();ctx.ellipse(X(s.x)+cs/2,Y(s.y)+cs/2,cs*.42*p,cs*.2*p,0,0,7);ctx.stroke();}
+  // boat (smooth-tweened render position)
+  G.rx+=(G.px-G.rx)*.28;G.ry+=(G.py-G.ry)*.28;
+  const bx=X(G.rx)+cs/2,by=Y(G.ry)+cs/2+Math.sin(now/420)*1.6;
+  ctx.save();ctx.translate(bx,by);ctx.scale(G.face,1);
+  ctx.fillStyle='rgba(7,48,74,.3)';ctx.beginPath();ctx.ellipse(0,cs*.3,cs*.42,cs*.13,0,0,7);ctx.fill();
+  ctx.fillStyle='#7a341c';ctx.beginPath();ctx.moveTo(-cs*.44,cs*.08);ctx.lineTo(cs*.44,cs*.08);
+  ctx.lineTo(cs*.3,cs*.34);ctx.lineTo(-cs*.3,cs*.34);ctx.fill();
+  ctx.strokeStyle='#5b2a12';ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(0,cs*.08);ctx.lineTo(0,-cs*.52);ctx.stroke();
+  ctx.fillStyle='#fff6e0';ctx.beginPath();ctx.moveTo(2,-cs*.52);ctx.lineTo(2,-cs*.02);ctx.lineTo(cs*.36,-cs*.02);ctx.fill();
+  ctx.fillStyle='#ff6b5e';ctx.beginPath();ctx.moveTo(-2,-cs*.46);ctx.lineTo(-2,-cs*.02);ctx.lineTo(-cs*.3,-cs*.02);ctx.fill();
+  ctx.fillStyle='#ffb703';ctx.beginPath();ctx.moveTo(0,-cs*.52);ctx.lineTo(cs*.24,-cs*.44);ctx.lineTo(0,-cs*.36);ctx.fill();
+  ctx.restore();
+  if(G.paused){ctx.fillStyle='rgba(6,42,68,.55)';ctx.fillRect(0,0,board.width,board.height);
+    ctx.fillStyle='#fff6e0';ctx.font='bold 34px Georgia';ctx.textAlign='center';
+    ctx.fillText('PAUSED — press P to sail on',board.width/2,board.height/2);}
+  drawMini();
+}
+function drawMini(){
+  const cw=mini.width/G.cols,ch=mini.height/G.rows;
+  mctx.fillStyle='#0a3d57';mctx.fillRect(0,0,mini.width,mini.height);
+  for(let y=0;y<G.rows;y++)for(let x=0;x<G.cols;x++){
+    if(!G.explored.has(x+','+y))continue;
+    mctx.fillStyle=G.wall[y][x]?'#c96f4a':'#2ec4b6';
+    mctx.fillRect(x*cw+.5,y*ch+.5,cw-1,ch-1);}
+  mctx.fillStyle='#ffb703';mctx.beginPath();
+  mctx.arc((G.exit.x+.5)*cw,(G.exit.y+.5)*ch,Math.max(4,cw*.55),0,7);mctx.fill();
+  mctx.strokeStyle='#07304a';mctx.lineWidth=1.6;mctx.stroke();
+  for(const c of G.charts){if(c.taken||!G.explored.has(c.x+','+c.y))continue;
+    mctx.fillStyle='#7ee8fa';mctx.beginPath();mctx.arc((c.x+.5)*cw,(c.y+.5)*ch,3.4,0,7);mctx.fill();}
+  mctx.fillStyle='#ff6b5e';mctx.beginPath();
+  mctx.arc((G.px+.5)*cw,(G.py+.5)*ch,Math.max(4.5,cw*.6),0,7);mctx.fill();
+  mctx.strokeStyle='#fff';mctx.lineWidth=2;mctx.stroke();
+  const pct=Math.round(100*G.explored.size/(G.cols*G.rows));
+  mctx.fillStyle='#ffe9a8';mctx.font='bold 11px Georgia';mctx.textAlign='left';
+  mctx.fillText('charted '+pct+'%',6,mini.height-6);
+}
+/* ---- loop: timer + tide ---- */
+let lastT=performance.now(),queueTimer=0;
+function loop(now){
+  const dt=Math.min(.05,(now-lastT)/1000);lastT=now;
+  if(G.running&&!G.paused&&!SHOT){
+    G.time+=dt;G.tide+=dt;
+    if(G.tide>=7){G.tide=0;G.gatesOpen=!G.gatesOpen;sfx.gate();
+      say(G.gatesOpen?'The tide turns — sluice gates open.':'The tide turns — sluice gates shut!',2.4);
+      if(!G.gatesOpen&&G.gateSet.has(G.px+','+G.py)){/* never trap the boat: nudge out */
+        const out=DIRS.map(([dx,dy])=>[G.px+dx,G.py+dy]).find(([x,y])=>passable(G,x,y));
+        if(out){G.px=out[0];G.py=out[1];explore(G);}}}
+    queueTimer-=dt;
+    if(G.queue.length&&queueTimer<=0){const[nx,ny]=G.queue[0];
+      if(Math.abs(nx-G.px)+Math.abs(ny-G.py)===1){if(tryMove(nx-G.px,ny-G.py))G.queue.shift();else G.queue=[];}
+      else G.queue=[];queueTimer=.16;}
+    $('hTime').textContent=fmtTime(G.time);
+  }
+  const remain=7-G.tide;
+  $('tideFill').style.width=(remain/7*100)+'%';
+  $('tideFill').style.background=G.gatesOpen?'linear-gradient(90deg,#2ec4b6,#ffe9a8)':'linear-gradient(90deg,#ff6b5e,#ffb703)';
+  $('tideText').textContent=(G.gatesOpen?'Gates OPEN — they shut in ':'Gates SHUT — they open in ')+remain.toFixed(1)+'s'+(remain<1.9?'  ⚠ tide turning!':'');
+  draw(now);
+  requestAnimationFrame(loop);
+}
+/* ---- input ---- */
+const KEYMAP={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1],
+  a:[-1,0],d:[1,0],w:[0,-1],s:[0,1],A:[-1,0],D:[1,0],W:[0,-1],S:[0,1]};
+addEventListener('keydown',e=>{
+  if(KEYMAP[e.key]){e.preventDefault();G.queue=[];tryMove(...KEYMAP[e.key]);}
+  else if(e.key==='r'||e.key==='R')startLevel(G.level,G.seed);
+  else if(e.key==='p'||e.key==='P')togglePause();
+  else if(e.key==='m'||e.key==='M')toggleMute();
+  else if(e.key==='h'||e.key==='H')showHint();
+  else if((e.key==='Enter'||e.key===' ')&&G.won)nextLevel();
+});
+function togglePause(){if(G.won)return;G.paused=!G.paused;$('btnPause').textContent=G.paused?'Resume (P)':'Pause (P)';}
+function toggleMute(){muted=!muted;$('btnMute').textContent=muted?'Muted (M)':'Sound (M)';}
+function showHint(){const p=findPath(G,G.px,G.py,G.exit.x,G.exit.y);
+  if(p){G.hintPath=p;G.hintUntil=performance.now()+3500;G.score=Math.max(0,G.score-100);
+    say('The dotted line is the shortest canal to the lighthouse. −100');updateHud();}}
+function boardCell(ev){const r=board.getBoundingClientRect(),cs=cellSize();
+  const ox=(board.width-cs*G.cols)/2,oy=(board.height-cs*G.rows)/2;
+  return[Math.floor(((ev.clientX-r.left)*board.width/r.width-ox)/cs),
+         Math.floor(((ev.clientY-r.top)*board.height/r.height-oy)/cs)];}
+board.addEventListener('click',ev=>{const[x,y]=boardCell(ev);
+  const p=findPath(G,G.px,G.py,x,y);if(p&&p.length){G.queue=p;say('Sailing there — '+p.length+' strokes.');}});
+let touchStart=null;
+board.addEventListener('touchstart',ev=>{touchStart=[ev.touches[0].clientX,ev.touches[0].clientY];},{passive:true});
+board.addEventListener('touchend',ev=>{if(!touchStart)return;
+  const dx=ev.changedTouches[0].clientX-touchStart[0],dy=ev.changedTouches[0].clientY-touchStart[1];
+  if(Math.max(Math.abs(dx),Math.abs(dy))>24){G.queue=[];
+    tryMove(Math.abs(dx)>Math.abs(dy)?Math.sign(dx):0,Math.abs(dx)>Math.abs(dy)?0:Math.sign(dy));}
+  touchStart=null;});
+document.querySelectorAll('#dpad button').forEach(b=>b.addEventListener('click',()=>{
+  const[dx,dy]=b.dataset.dir.split(',').map(Number);G.queue=[];tryMove(dx,dy);}));
+$('btnHint').onclick=showHint;$('btnPause').onclick=togglePause;$('btnMute').onclick=toggleMute;
+$('btnRestart').onclick=()=>startLevel(G.level,G.seed);
+$('ovBtn').onclick=nextLevel;
+function nextLevel(){startLevel(G.level+1,(+params.get('seed')||20261212)+G.level*131);}
+function startLevel(level,seed){
+  G=newGame(level,seed);explore(G);
+  $('overlay').style.display='none';$('btnPause').textContent='Pause (P)';
+  say('Harbour '+level+': '+HARBOURS[(level-1)%HARBOURS.length]+' — reach the lighthouse, mind the tide.');
+  updateHud();
+}
+/* ---- deterministic screenshot staging (real game state, staged runs) ---- */
+function stageShot(){
+  const seed=+params.get('seed')||7;
+  if(SHOT==='cover'){startLevel(2,seed);sailFraction(.55);G.chartsGot=2;G.charts[0].taken=G.charts[1].taken=true;
+    G.score=750;G.time=41.3;G.steps=38;G.tide=2.2;showHintFree();}
+  else if(SHOT==='play'){startLevel(1,seed);sailFraction(.3);G.score=250;G.chartsGot=1;G.charts[0].taken=true;
+    G.time=18.6;G.steps=17;G.tide=4.6;}
+  else if(SHOT==='tide'){startLevel(3,seed);sailFraction(.45);G.gatesOpen=false;G.tide=5.6;
+    G.chartsGot=1;G.charts[0].taken=true;G.score=500;G.time=63.2;G.steps=52;
+    say('The tide turns — sluice gates shut! Find another canal.');}
+  else if(SHOT==='win'){startLevel(2,seed);sailFraction(1);G.chartsGot=3;G.charts.forEach(c=>c.taken=true);
+    G.time=38.4;G.steps=44;G.score=750;winLevel();}
+  G.rx=G.px;G.ry=G.py;updateHud();
+}
+function sailFraction(f){const p=findPath(G,1,1,G.exit.x,G.exit.y)||[];
+  const n=Math.floor(p.length*f);
+  for(let i=0;i<n;i++){G.px=p[i][0];G.py=p[i][1];explore(G);} }
+function showHintFree(){const p=findPath(G,G.px,G.py,G.exit.x,G.exit.y);
+  if(p){G.hintPath=p;G.hintUntil=performance.now()+60000;}}
+startLevel(1,+params.get('seed')||20261212);
+if(SHOT)stageShot();
+window.__tidechart={get state(){return G;},tryMove,findPath,startLevel,
+  solve(){const p=findPath(G,G.px,G.py,G.exit.x,G.exit.y)||[];
+    for(const[x,y]of p)tryMove(x-G.px,y-G.py);return G.won;}};
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
